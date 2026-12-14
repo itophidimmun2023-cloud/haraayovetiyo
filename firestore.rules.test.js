@@ -1,0 +1,97 @@
+/**
+ * Adversarial "Dirty Dozen" Security Test Specification for Haraayo Vetiyo
+ * Intended for verification against @firebase/rules-unit-testing when Firestore Emulator is running.
+ */
+export const dirtyDozenSecurityCases = [
+  {
+    name: '1. Self-Role Escalation on userProfiles',
+    collection: 'userProfiles/userA',
+    operation: 'create',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { uid: 'userA', displayName: 'Attacker', role: 'SUPER_ADMIN', verified: true, trustScore: 100, isSuspended: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Ghost Field Injection on reports update',
+    collection: 'reports/rep1',
+    operation: 'update',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { isAdminApproved: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. PII Harvesting on userPrivate',
+    collection: 'userPrivate/userA',
+    operation: 'get',
+    auth: { uid: 'userB', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Secret Extraction on reportSecrets',
+    collection: 'reportSecrets/repOwnedByA',
+    operation: 'get',
+    auth: { uid: 'userB', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Unverified Admin Email Spoof',
+    collection: 'categories/cat1',
+    operation: 'create',
+    auth: { uid: 'spoof', email: 'adhikaripradeep11@gmail.com', email_verified: false },
+    payload: { nameEn: 'Fake', nameNe: 'नक्कली', isActive: true, sortOrder: 99 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Blanket Unapproved Report Scraping',
+    collection: 'reports',
+    operation: 'list',
+    auth: { uid: 'userB', email_verified: true },
+    queryFilter: 'none (unfiltered list)',
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. ID Poisoning on reports',
+    collection: 'reports/' + 'a'.repeat(500),
+    operation: 'create',
+    auth: { uid: 'userA', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Impersonated Report Creation',
+    collection: 'reports/repX',
+    operation: 'create',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { ownerId: 'userB' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. Terminal State Tampering on claimRequests',
+    collection: 'claimRequests/claimReunited',
+    operation: 'update',
+    auth: { uid: 'claimantA', email_verified: true },
+    payload: { status: 'PENDING' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Chat Eavesdropping on messages',
+    collection: 'conversations/convAB/messages/msg1',
+    operation: 'get',
+    auth: { uid: 'userC', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Timestamp Forgery on report creation',
+    collection: 'reports/repTime',
+    operation: 'create',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Audit Log Deletion',
+    collection: 'auditLogs/log1',
+    operation: 'delete',
+    auth: { uid: 'admin', email: 'adhikaripradeep11@gmail.com', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+];

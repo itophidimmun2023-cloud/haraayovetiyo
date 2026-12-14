@@ -1,0 +1,6 @@
+{
+  "name": "Haraayo Vetiyo (हरायो भेटियो)",
+  "description": "AI-powered Lost & Found platform for Nepal helping communities reunite with lost belongings, documents, pets, and missing persons.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
