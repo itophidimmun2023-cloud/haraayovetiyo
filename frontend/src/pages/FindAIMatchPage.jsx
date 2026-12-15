@@ -205,7 +205,13 @@ export const FindAIMatchPage = ({ onReportsChanged }) => {
         fetchUserMatches(user.uid).then(setSavedMatches).catch(() => undefined);
       }
     } catch (err) {
-      setScanError(err instanceof Error ? err.message : 'Unable to complete AI match scan');
+      setScanError(
+        err instanceof TypeError && /fetch/i.test(err.message)
+          ? 'Unable to reach the AI backend. Set VITE_BACKEND_URL to your deployed backend URL when building the frontend, and allow this website in the backend FRONTEND_URL setting.'
+          : err instanceof Error
+          ? err.message
+          : 'Unable to complete AI match scan'
+      );
     } finally {
       setScanning(false);
     }

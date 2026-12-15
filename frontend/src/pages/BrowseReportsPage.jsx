@@ -16,6 +16,11 @@ export const BrowseReportsPage = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
+  const createReportTo = fixedType === 'FOUND'
+    ? '/report/new?type=FOUND'
+    : fixedType === 'MISSING_OR_FOUND_PERSON'
+    ? '/report/new?type=MISSING_PERSON'
+    : '/report/new?type=LOST';
 
   const [queryText, setQueryText] = useState(searchParams.get('q') || '');
   const [debouncedQuery, setDebouncedQuery] = useState(queryText);
@@ -189,7 +194,7 @@ export const BrowseReportsPage = ({
           </div>
 
           <Link
-            to="/report/new"
+            to={createReportTo}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2457C5] text-white text-xs font-semibold hover:bg-[#1e49a8] whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -388,7 +393,7 @@ export const BrowseReportsPage = ({
               Reset Filters
             </button>
             <Link
-              to="/report/new"
+              to={createReportTo}
               className="px-4 py-2 rounded-lg bg-[#2457C5] text-white text-xs font-semibold"
             >
               {t('nav.createReport')}

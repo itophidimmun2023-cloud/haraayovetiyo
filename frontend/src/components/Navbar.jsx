@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Bell,
@@ -20,6 +20,7 @@ export const Navbar = () => {
   const { t, i18n } = useTranslation();
   const { user, profile, isAdmin, unreadCount, signOutUser } = useAuth();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -51,6 +52,12 @@ export const Navbar = () => {
     { to: '/find-ai-match', label: t('nav.aiMatch') },
     { to: '/missing-people', label: t('nav.missing') },
   ];
+  const reportType = pathname === '/found'
+    ? 'FOUND'
+    : pathname === '/missing-people'
+    ? 'MISSING_PERSON'
+    : 'LOST';
+  const createReportTo = `/report/new?type=${reportType}`;
 
   return (
     <>
@@ -156,7 +163,7 @@ export const Navbar = () => {
                       {t('nav.dashboard')}
                     </Link>
                     <Link
-                      to="/report/new"
+                      to={createReportTo}
                       onClick={() => setProfileMenuOpen(false)}
                       className="block px-4 py-2 text-sm text-[#17233D] hover:bg-slate-50"
                     >
@@ -189,7 +196,7 @@ export const Navbar = () => {
                 )}
 
                 <Link
-                  to="/report/new"
+                  to={createReportTo}
                   className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2457C5] text-white text-xs font-semibold hover:bg-[#1e49a8] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -205,7 +212,7 @@ export const Navbar = () => {
                   {t('nav.login')}
                 </Link>
                 <Link
-                  to="/report/new"
+                  to={createReportTo}
                   className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2457C5] text-white text-xs font-semibold hover:bg-[#1e49a8] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -239,7 +246,7 @@ export const Navbar = () => {
               </Link>
             ))}
             <Link
-              to="/report/new"
+              to={createReportTo}
               onClick={() => setMobileOpen(false)}
               className="block px-3 py-2.5 rounded-lg bg-[#2457C5] text-sm font-semibold text-white hover:bg-[#1e49a8]"
             >
