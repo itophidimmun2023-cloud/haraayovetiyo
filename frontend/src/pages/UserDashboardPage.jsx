@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import {
   Award,
+  ArrowLeft,
   Bell,
   Bookmark,
   CheckCircle2,
@@ -93,7 +94,7 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
   const [uploadingImage, setUploadingImage] = useState(false);
   const socketRef = useRef(null);
   const activeConvIdRef = useRef(activeConvId);
-  const chatBottomRef = useRef(null);
+  const messagesContainerRef = useRef(null);
 
   const [storyTitle, setStoryTitle] = useState('');
   const [storyBody, setStoryBody] = useState('');
@@ -187,7 +188,7 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
           if (requestedConvId && list.some((conversation) => conversation.id === requestedConvId)) {
             return requestedConvId;
           }
-          return list[0]?.id || '';
+          return '';
         });
       },
       (error) => {
@@ -245,13 +246,17 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
     const unsub = onSnapshot(messagesQuery, (snap) => {
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).reverse();
       setMessages(list);
-      setTimeout(() => chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
     }, (error) => {
       console.error('Failed to subscribe to chat messages:', error);
       showToast('Chat updates are unavailable. Please reopen the conversation.');
     });
     return unsub;
   }, [activeConvId, user?.uid]);
+
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [activeConvId, messages]);
 
   if (!user) {
     return (
@@ -553,9 +558,9 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <aside className="lg:col-span-3">
-          <nav className="bg-white rounded-2xl border border-slate-200 p-2 space-y-1">
+      <div className="grid min-w-0 grid-cols-1 lg:grid-cols-12 gap-6">
+        <aside className="min-w-0 lg:col-span-3">
+          <nav className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200 bg-white p-2 lg:flex-col lg:gap-1 lg:overflow-visible">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -563,8 +568,11 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                   key={item.key}
                   to={item.to}
                   end={item.end}
+                  onClick={() => {
+                    if (item.key === 'chat') setActiveConvId('');
+                  }}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                    `flex shrink-0 items-center gap-2.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors lg:w-full ${
                       isActive ? 'bg-[#2457C5] text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-[#17233D]'
                     }`
                   }
@@ -577,7 +585,7 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
           </nav>
         </aside>
 
-        <main className="lg:col-span-9 space-y-6">
+        <main className="min-w-0 lg:col-span-9 space-y-6">
           {loading ? (
             <div className="h-64 bg-white rounded-2xl border border-slate-200 animate-pulse" />
           ) : activeTab === 'overview' ? (
@@ -754,7 +762,7 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
             </div>
           ) : activeTab === 'chat' ? (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-12 min-h-[500px]">
-              <div className="md:col-span-4 border-b md:border-b-0 md:border-r border-slate-200 divide-y divide-slate-100">
+              <div className={`md:col-span-4 border-b md:border-b-0 md:border-r border-slate-200 divide-y divide-slate-100 ${activeConversation ? 'hidden md:block' : ''}`}>
                 <div className="p-4 font-bold text-sm text-[#17233D] bg-[#F7F9FC]">Conversations</div>
                 {conversations.length === 0 ? (
                   <div className="p-5 text-xs text-slate-500">
@@ -788,11 +796,20 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                 )}
               </div>
 
-              <div className="md:col-span-8 flex flex-col">
+              <div className={`md:col-span-8 flex-col ${activeConversation ? 'flex' : 'hidden md:flex'}`}>
                 {activeConversation ? (
                   <>
                     <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-[#F7F9FC]">
                       <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => setActiveConvId('')}
+                          className="md:hidden inline-flex items-center gap-1 text-xs font-medium text-[#2457C5] mb-1"
+                          aria-label="Back to conversations"
+                        >
+                          <ArrowLeft className="w-4 h-4" />
+                          <span>Conversations</span>
+                        </button>
                         <div className="font-bold text-sm text-[#17233D] truncate">
                           {activeConversation.participantNames?.[otherParticipantId] || 'Community Member'}
                         </div>
@@ -827,7 +844,7 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                       </div>
                     </div>
 
-                    <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[380px] bg-white">
+                    <div ref={messagesContainerRef} className="flex-1 p-4 space-y-3 overflow-y-auto max-h-[380px] bg-white">
                       <div className="text-[11px] text-center text-slate-400 pb-2">
                         Keep phone numbers private until ownership is verified. Meet at a safe public place.
                       </div>
@@ -856,7 +873,6 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                       {typingUserId && (
                         <div className="text-xs text-slate-400 italic">Typing...</div>
                       )}
-                      <div ref={chatBottomRef} />
                     </div>
 
                     <form onSubmit={(e) => handleSendChat(e)} className="p-3 border-t border-slate-200 flex items-center gap-2">
