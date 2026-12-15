@@ -34,7 +34,7 @@ cd frontend
 npm run dev
 ```
 
-Vite runs on port `3000` and automatically proxies `/api`, `/uploads`, and `/socket.io` requests to `VITE_BACKEND_URL` (`http://localhost:5000` in `frontend/.env`). The Firebase client config file at `frontend/firebase-applet-config.json` is local-only and must be provided separately.
+Vite runs on port `3000` and automatically proxies `/api`, `/uploads`, and `/socket.io` requests to `VITE_BACKEND_URL` (defaults to `http://localhost:5000`) during development. Production browser requests use `VITE_API_BASE_URL`, falling back to `VITE_BACKEND_URL`, so set one of these to the backend origin when building the frontend. The Firebase client config file at `frontend/firebase-applet-config.json` is local-only and must be provided separately.
 
 ---
 
