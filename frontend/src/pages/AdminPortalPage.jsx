@@ -48,7 +48,6 @@ import { db } from '../lib/firebase.js';
 import { apiUrl } from '../lib/api.js';
 import {
   deleteReportWithSecret,
-  exportReportsToCsv,
   fetchAdminUsers,
   fetchAllMatchesAdmin,
   fetchAllReportsAdmin,
@@ -106,10 +105,29 @@ export const AdminPortalPage = () => {
   const [faqJson, setFaqJson] = useState(JSON.stringify(DEFAULT_FAQS, null, 2));
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState('');
+  const [exportingFormat, setExportingFormat] = useState('');
 
   const notify = (msg) => {
     setBanner(msg);
     setTimeout(() => setBanner(''), 4000);
+  };
+
+  const handleExportReports = async (format) => {
+    setExportingFormat(format);
+    try {
+      if (format === 'pdf') {
+        const { exportReportsToPdf } = await import('../lib/reportExports.js');
+        await exportReportsToPdf(reports);
+      } else {
+        const { exportReportsToExcel } = await import('../lib/reportExports.js');
+        await exportReportsToExcel(reports);
+      }
+    } catch (error) {
+      console.error(`Failed to export reports as ${format.toUpperCase()}:`, error);
+      notify(`Could not export reports as ${format.toUpperCase()}. Please try again.`);
+    } finally {
+      setExportingFormat('');
+    }
   };
 
   const loadAllAdminData = async () => {
@@ -305,24 +323,34 @@ export const AdminPortalPage = () => {
   const missingReports = reports.filter((r) => r.type === 'MISSING_PERSON' || r.type === 'FOUND_PERSON');
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-        <div>
+    <div className="max-w-7xl mx-auto min-w-0 px-4 sm:px-6 py-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div className="min-w-0">
           <div className="text-xs font-semibold uppercase tracking-wider text-[#2457C5]">
             Super Admin Portal
           </div>
-          <h1 className="text-2xl font-bold text-[#17233D] mt-0.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#17233D] mt-0.5 break-words">
             Haraayo Vetiyo Operations & Moderation
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => exportReportsToCsv(reports)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#17233D] hover:bg-slate-50"
+            onClick={() => handleExportReports('pdf')}
+            disabled={Boolean(exportingFormat)}
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#17233D] hover:bg-slate-50 disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
-            <span>Export CSV</span>
+            <span>{exportingFormat === 'pdf' ? 'Exporting PDF…' : 'Export PDF'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExportReports('excel')}
+            disabled={Boolean(exportingFormat)}
+            className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 sm:px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#17233D] hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            <span>{exportingFormat === 'excel' ? 'Exporting Excel…' : 'Export Excel'}</span>
           </button>
         </div>
       </div>
@@ -333,9 +361,12 @@ export const AdminPortalPage = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <aside className="lg:col-span-3">
-          <nav className="bg-white rounded-2xl border border-slate-200 p-2 space-y-1">
+      <div className="grid min-w-0 grid-cols-1 lg:grid-cols-12 gap-6">
+        <aside className="min-w-0 lg:col-span-3">
+          <nav
+            aria-label="Super Admin Portal sections"
+            className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain rounded-2xl border border-slate-200 bg-white p-2 lg:flex-col lg:gap-1 lg:overflow-visible"
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -344,7 +375,7 @@ export const AdminPortalPage = () => {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                    `flex shrink-0 items-center gap-2.5 whitespace-nowrap px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors lg:w-full ${
                       isActive ? 'bg-[#2457C5] text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-[#17233D]'
                     }`
                   }
@@ -424,7 +455,7 @@ export const AdminPortalPage = () => {
             </>
           ) : activeSection === 'reports' || activeSection === 'missing' ? (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-              <div className="p-5 border-b border-slate-200 flex items-center justify-between">
+              <div className="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base font-bold text-[#17233D]">
                   {activeSection === 'missing'
                     ? `Missing & Found Persons Moderation (${missingReports.length})`
@@ -432,7 +463,7 @@ export const AdminPortalPage = () => {
                 </h2>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[700px] text-left text-xs">
                   <thead className="bg-[#F7F9FC] text-slate-500 uppercase tracking-wider">
                     <tr>
                       <th className="px-4 py-3">Report</th>
@@ -516,7 +547,7 @@ export const AdminPortalPage = () => {
                 </button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[700px] text-left text-xs">
                   <thead className="bg-[#F7F9FC] text-slate-500 uppercase tracking-wider">
                     <tr>
                       <th className="px-4 py-3">Member</th>

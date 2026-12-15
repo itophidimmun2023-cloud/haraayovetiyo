@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { io } from 'socket.io-client';
 import {
   collection,
-  deleteField,
   doc,
   limit,
   onSnapshot,
@@ -14,7 +13,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import {
   Award,
@@ -26,23 +24,19 @@ import {
   HeartHandshake,
   Image as ImageIcon,
   LayoutDashboard,
-  Mic,
   MessageSquare,
-  Pencil,
   Plus,
   RefreshCw,
   Send,
   Settings,
   ShieldAlert,
   Sparkles,
-  Square,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { NEPAL_PROVINCES, getDistrictsByProvince, getLocalLevelsByDistrict } from '../data/nepalLocations.js';
 import { apiUrl, getSocketBaseUrl } from '../lib/api.js';
-import { MAX_UPLOAD_SIZE_BYTES, uploadAudioFile, uploadImageFile } from '../lib/uploadImage.js';
+import { uploadImageFile } from '../lib/uploadImage.js';
 import { db } from '../lib/firebase.js';
 import {
   createNotification,
@@ -53,7 +47,7 @@ import {
   fetchUserMatches,
   fetchUserReports,
   getTypeBadgeClasses,
-  markNotificationRead,
+  deleteNotification,
   moveLostReportToFound,
   persistChatMessage,
   submitReportFlag,
@@ -94,21 +88,12 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
   const [activeConvId, setActiveConvId] = useState(searchParams.get('conv') || '');
   const [messages, setMessages] = useState([]);
   const [chatText, setChatText] = useState('');
-  const [editingMessageId, setEditingMessageId] = useState('');
-  const [editingMessageText, setEditingMessageText] = useState('');
   const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [typingUserId, setTypingUserId] = useState(null);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [recordingVoice, setRecordingVoice] = useState(false);
   const socketRef = useRef(null);
   const activeConvIdRef = useRef(activeConvId);
   const chatBottomRef = useRef(null);
-  const voiceRecorderRef = useRef(null);
-  const voiceStreamRef = useRef(null);
-  const voiceChunksRef = useRef([]);
-  const voiceTooLargeRef = useRef(false);
-  const voiceCancelledRef = useRef(false);
-  const componentMountedRef = useRef(true);
 
   const [storyTitle, setStoryTitle] = useState('');
   const [storyBody, setStoryBody] = useState('');
@@ -133,18 +118,6 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
   useEffect(() => {
     activeConvIdRef.current = activeConvId;
   }, [activeConvId]);
-
-  useEffect(() => {
-    componentMountedRef.current = true;
-    return () => {
-      componentMountedRef.current = false;
-      voiceCancelledRef.current = true;
-      if (voiceRecorderRef.current?.state === 'recording') {
-        voiceRecorderRef.current.stop();
-      }
-      voiceStreamRef.current?.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
 
   useEffect(() => {
     if (profile) {
@@ -339,11 +312,10 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
   const otherParticipantId = activeConversation?.participantIds.find((id) => id !== user.uid) || '';
   const isBlocked = (privateInfo?.blockedUserIds || []).includes(otherParticipantId);
 
-  const handleSendChat = async (e, imageUrl, audioUrl) => {
+  const handleSendChat = async (e, imageUrl) => {
     e?.preventDefault?.();
-    if (!activeConvId || (!chatText.trim() && !imageUrl && !audioUrl) || isBlocked) return;
-    const textToSend =
-      chatText.trim() || (imageUrl ? '[Shared verification photo]' : audioUrl ? '[Voice message]' : '');
+    if (!activeConvId || (!chatText.trim() && !imageUrl) || isBlocked) return;
+    const textToSend = chatText.trim() || (imageUrl ? '[Shared verification photo]' : '');
     setChatText('');
     socketRef.current?.emit('chat:typing', { conversationId: activeConvId, isTyping: false });
 
@@ -353,7 +325,6 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
       senderName,
       text: textToSend,
       ...(imageUrl ? { imageUrl } : {}),
-      ...(audioUrl ? { audioUrl } : {}),
     });
 
     socketRef.current?.emit('chat:send', {
@@ -365,7 +336,6 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
         senderName,
         text: textToSend,
         ...(imageUrl ? { imageUrl } : {}),
-        ...(audioUrl ? { audioUrl } : {}),
         createdAt: new Date().toISOString(),
       },
     });
@@ -400,196 +370,6 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
     } finally {
       setUploadingImage(false);
       input.value = '';
-    }
-  };
-
-  const handleToggleVoiceRecording = async () => {
-    if (recordingVoice) {
-      if (voiceRecorderRef.current?.state === 'recording') voiceRecorderRef.current.stop();
-      return;
-    }
-    if (!activeConvId || isBlocked) return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      showToast('Voice messages are not supported by this browser.');
-      return;
-    }
-
-    const conversationId = activeConvId;
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!componentMountedRef.current || activeConvIdRef.current !== conversationId) {
-        stream.getTracks().forEach((track) => track.stop());
-        if (componentMountedRef.current) {
-          showToast('Conversation changed before recording started. Try again.');
-        }
-        return;
-      }
-
-      const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) =>
-        MediaRecorder.isTypeSupported(type)
-      );
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      voiceStreamRef.current = stream;
-      voiceRecorderRef.current = recorder;
-      voiceChunksRef.current = [];
-      voiceTooLargeRef.current = false;
-      voiceCancelledRef.current = false;
-
-      recorder.ondataavailable = (event) => {
-        if (!event.data.size) return;
-        voiceChunksRef.current.push(event.data);
-        const totalSize = voiceChunksRef.current.reduce((total, chunk) => total + chunk.size, 0);
-        if (totalSize > MAX_UPLOAD_SIZE_BYTES) {
-          voiceTooLargeRef.current = true;
-          if (recorder.state === 'recording') recorder.stop();
-        }
-      };
-
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        voiceStreamRef.current = null;
-        voiceRecorderRef.current = null;
-        if (voiceCancelledRef.current) return;
-        setRecordingVoice(false);
-
-        if (voiceTooLargeRef.current) {
-          showToast('Voice message exceeds the 5MB limit. Record a shorter message.');
-          return;
-        }
-        if (activeConvIdRef.current !== conversationId) {
-          showToast('Voice message was not sent because the conversation changed.');
-          return;
-        }
-
-        const blob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-        if (!blob.size) return;
-        const audioType = blob.type.split(';')[0] || 'audio/webm';
-        const extension = audioType === 'audio/mp4' ? 'm4a' : audioType === 'audio/ogg' ? 'ogg' : 'webm';
-        const file = new File([blob], `voice-message-${Date.now()}.${extension}`, { type: audioType });
-        setUploadingImage(true);
-        try {
-          const token = await getIdToken(true);
-          const audioUrl = await uploadAudioFile(file, token);
-          if (!componentMountedRef.current) return;
-          await handleSendChat(null, undefined, audioUrl);
-        } catch (error) {
-          if (componentMountedRef.current) {
-            showToast(error instanceof Error ? error.message : 'Voice message upload failed.');
-          }
-        } finally {
-          if (componentMountedRef.current) setUploadingImage(false);
-        }
-      };
-
-      recorder.onerror = () => {
-        voiceCancelledRef.current = true;
-        stream.getTracks().forEach((track) => track.stop());
-        voiceStreamRef.current = null;
-        voiceRecorderRef.current = null;
-        if (componentMountedRef.current) {
-          setRecordingVoice(false);
-          showToast('Voice recording failed. Check microphone permissions and try again.');
-        }
-      };
-
-      recorder.start(1000);
-      setRecordingVoice(true);
-    } catch (error) {
-      stream?.getTracks().forEach((track) => track.stop());
-      if (componentMountedRef.current) {
-        showToast(
-          error instanceof Error && error.name === 'NotAllowedError'
-            ? 'Microphone access was denied. Allow microphone access to record a voice message.'
-            : 'Unable to start voice recording. Check microphone permissions and try again.'
-        );
-      }
-    }
-  };
-
-  const handleEditChatMessage = async (message) => {
-    const text = editingMessageText.trim();
-    if (!text || text === message.text) {
-      setEditingMessageId('');
-      setEditingMessageText('');
-      return;
-    }
-
-    const batch = writeBatch(db);
-    batch.update(doc(db, 'conversations', activeConvId, 'messages', message.id), {
-      text,
-      editedAt: serverTimestamp(),
-    });
-    if (activeConversation?.lastMessage === message.text.slice(0, 400)) {
-      batch.update(doc(db, 'conversations', activeConvId), {
-        lastMessage: text.slice(0, 400),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    try {
-      await batch.commit();
-      setEditingMessageId('');
-      setEditingMessageText('');
-      showToast('Message updated.');
-    } catch (error) {
-      console.error('Failed to edit chat message:', error);
-      showToast('Message could not be edited. Please try again.');
-    }
-  };
-
-  const handleDeleteChatMessage = async (message) => {
-    if (!window.confirm('Delete this message and its attachments for everyone in this chat?')) return;
-    const batch = writeBatch(db);
-    const changes = {
-      text: 'Message deleted',
-      isDeleted: true,
-      editedAt: serverTimestamp(),
-    };
-    if (message.imageUrl) changes.imageUrl = deleteField();
-    if (message.audioUrl) changes.audioUrl = deleteField();
-    batch.update(doc(db, 'conversations', activeConvId, 'messages', message.id), changes);
-    if (activeConversation?.lastMessage === message.text.slice(0, 400)) {
-      batch.update(doc(db, 'conversations', activeConvId), {
-        lastMessage: 'Message deleted',
-        updatedAt: serverTimestamp(),
-      });
-    }
-    try {
-      await batch.commit();
-      showToast('Message and attachments removed from the chat.');
-    } catch (error) {
-      console.error('Failed to delete chat message:', error);
-      showToast('Message could not be deleted. Please try again.');
-    }
-  };
-
-  const handleRemoveChatAttachment = async (message, field) => {
-    if (!['imageUrl', 'audioUrl'].includes(field) || !message[field]) return;
-    const isImage = field === 'imageUrl';
-    const placeholder = isImage ? '[Shared verification photo]' : '[Voice message]';
-    const replacementText = message.text === placeholder ? (isImage ? 'Photo removed' : 'Voice message removed') : message.text;
-    const batch = writeBatch(db);
-    const changes = { [field]: deleteField() };
-    if (replacementText !== message.text) {
-      changes.text = replacementText;
-      changes.editedAt = serverTimestamp();
-    }
-    batch.update(doc(db, 'conversations', activeConvId, 'messages', message.id), changes);
-    if (
-      replacementText !== message.text &&
-      activeConversation?.lastMessage === message.text.slice(0, 400)
-    ) {
-      batch.update(doc(db, 'conversations', activeConvId), {
-        lastMessage: replacementText.slice(0, 400),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    try {
-      await batch.commit();
-      showToast(isImage ? 'Photo removed from the chat.' : 'Voice message removed from the chat.');
-    } catch (error) {
-      console.error('Failed to remove chat attachment:', error);
-      showToast('Attachment could not be removed. Please try again.');
     }
   };
 
@@ -1053,11 +833,6 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                       </div>
                       {messages.map((msg) => {
                         const mine = msg.senderId === user.uid;
-                        const messageText =
-                          (msg.imageUrl && msg.text === '[Shared verification photo]') ||
-                          (msg.audioUrl && msg.text === '[Voice message]')
-                            ? ''
-                            : msg.text;
                         return (
                           <div key={msg.id} className={`chat-message-enter flex ${mine ? 'justify-end' : 'justify-start'}`}>
                             <div
@@ -1065,112 +840,15 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                                 mine ? 'bg-[#2457C5] text-white' : 'bg-[#F7F9FC] border border-slate-200 text-[#17233D]'
                               }`}
                             >
-                              {msg.isDeleted ? (
-                                <p className="italic opacity-75">Message deleted</p>
-                              ) : (
-                                <>
-                                  {msg.imageUrl && (
-                                    <div className="relative mb-2">
-                                      <img
-                                        src={msg.imageUrl}
-                                        alt="Chat attachment"
-                                        className="rounded-lg max-h-48 object-cover"
-                                        referrerPolicy="no-referrer"
-                                      />
-                                      {mine && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleRemoveChatAttachment(msg, 'imageUrl')}
-                                          className="absolute top-1 right-1 rounded-full bg-black/60 p-1 text-white hover:bg-black/80"
-                                          aria-label="Remove photo from message"
-                                          title="Remove photo"
-                                        >
-                                          <X className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                  {msg.audioUrl && (
-                                    <div className="mb-2 flex items-center gap-2">
-                                      <audio controls preload="none" src={msg.audioUrl} className="max-w-full" />
-                                      {mine && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleRemoveChatAttachment(msg, 'audioUrl')}
-                                          className="rounded-full bg-black/10 p-1 hover:bg-black/20"
-                                          aria-label="Remove voice message"
-                                          title="Remove voice message"
-                                        >
-                                          <X className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  )}
-                                  {editingMessageId === msg.id ? (
-                                    <div className="space-y-2">
-                                      <textarea
-                                        value={editingMessageText}
-                                        onChange={(event) => setEditingMessageText(event.target.value)}
-                                        maxLength={2000}
-                                        rows={2}
-                                        autoFocus
-                                        className="w-full rounded-lg border border-white/30 bg-white/10 px-2 py-1.5 text-sm text-inherit placeholder:text-white/60 focus:outline-none"
-                                        aria-label="Edit message"
-                                      />
-                                      <div className="flex justify-end gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setEditingMessageId('');
-                                            setEditingMessageText('');
-                                          }}
-                                          className="rounded-md px-2 py-1 text-xs hover:bg-white/10"
-                                        >
-                                          Cancel
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleEditChatMessage(msg)}
-                                          disabled={!editingMessageText.trim()}
-                                          className="rounded-md bg-white/20 px-2 py-1 text-xs font-semibold hover:bg-white/30 disabled:opacity-50"
-                                        >
-                                          Save
-                                        </button>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    messageText && <p className="whitespace-pre-wrap break-words">{messageText}</p>
-                                  )}
-                                  {msg.editedAt && !msg.isDeleted && (
-                                    <span className="mt-1 block text-[10px] opacity-70">Edited</span>
-                                  )}
-                                  {mine && editingMessageId !== msg.id && (
-                                    <div className="mt-1 flex justify-end gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setEditingMessageId(msg.id);
-                                          setEditingMessageText(msg.text || '');
-                                        }}
-                                        className="rounded-md p-1 opacity-70 hover:bg-white/15 hover:opacity-100"
-                                        aria-label="Edit message"
-                                        title="Edit message"
-                                      >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteChatMessage(msg)}
-                                        className="rounded-md p-1 opacity-70 hover:bg-white/15 hover:opacity-100"
-                                        aria-label="Delete message"
-                                        title="Delete message"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  )}
-                                </>
+                              {msg.imageUrl && (
+                                <img
+                                  src={msg.imageUrl}
+                                  alt="Chat attachment"
+                                  className="rounded-lg max-h-48 object-cover mb-2"
+                                  referrerPolicy="no-referrer"
+                                />
                               )}
+                              <p className="whitespace-pre-wrap break-words">{msg.text}</p>
                             </div>
                           </div>
                         );
@@ -1197,18 +875,6 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                           onChange={handleUploadChatImage}
                         />
                       </label>
-                      <button
-                        type="button"
-                        onClick={handleToggleVoiceRecording}
-                        disabled={uploadingImage || isBlocked}
-                        className={`p-2 rounded-lg border text-slate-600 hover:bg-slate-50 shrink-0 disabled:opacity-50 ${
-                          recordingVoice ? 'border-red-300 bg-red-50 text-red-600 animate-pulse' : 'border-slate-200'
-                        }`}
-                        aria-label={recordingVoice ? 'Stop voice recording' : 'Record voice message'}
-                        title={recordingVoice ? 'Stop recording' : 'Record voice message'}
-                      >
-                        {recordingVoice ? <Square className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                      </button>
                       <input
                         type="text"
                         disabled={isBlocked || uploadingImage}
@@ -1221,13 +887,7 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                           });
                         }}
                         placeholder={
-                          isBlocked
-                            ? 'User is blocked'
-                            : recordingVoice
-                            ? 'Recording voice message...'
-                            : uploadingImage
-                            ? 'Uploading attachment...'
-                            : 'Type a secure message...'
+                          isBlocked ? 'User is blocked' : uploadingImage ? 'Uploading photo...' : 'Type a secure message...'
                         }
                         className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2457C5]/30"
                       />
@@ -1356,7 +1016,14 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
                     {!n.read && (
                       <button
                         type="button"
-                        onClick={() => markNotificationRead(n.id)}
+                        onClick={async () => {
+                          try {
+                            await deleteNotification(n.id);
+                          } catch (error) {
+                            console.error('Failed to dismiss notification:', error);
+                            showToast('Notification could not be removed. Please try again.');
+                          }
+                        }}
                         className="text-xs font-medium text-slate-500 hover:text-[#17233D] shrink-0"
                       >
                         Mark read

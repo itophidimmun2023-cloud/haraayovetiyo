@@ -1,10 +1,8 @@
 import { apiUrl } from './api.js';
 
-export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024;
-const MAX_COMPRESSED_SIZE = MAX_UPLOAD_SIZE_BYTES;
+const MAX_COMPRESSED_SIZE = 5 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 1280;
 const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-const SUPPORTED_AUDIO_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/aac'];
 
 function canvasToBlob(canvas, quality) {
   return new Promise((resolve, reject) => {
@@ -70,27 +68,8 @@ export async function uploadImageDataUrl(dataUrl, filename, token) {
   return uploadMediaDataUrl(dataUrl, filename, token, 'Photo');
 }
 
-export async function uploadAudioFile(file, token) {
-  if (!token) throw new Error('Please sign in again before uploading voice messages.');
-  const mimeType = file.type.toLowerCase().split(';')[0];
-  if (!SUPPORTED_AUDIO_TYPES.includes(mimeType)) {
-    throw new Error('This browser audio format is not supported. Please try recording again.');
-  }
-  if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-    throw new Error('Voice message exceeds the 5MB limit. Please record a shorter message.');
-  }
-  const normalizedFile = new File([file], file.name || 'voice-message', { type: mimeType });
-  const reader = new FileReader();
-  const dataUrl = await new Promise((resolve, reject) => {
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('Failed to read the voice message.'));
-    reader.readAsDataURL(normalizedFile);
-  });
-  return uploadMediaDataUrl(dataUrl, normalizedFile.name, token, 'Voice message');
-}
-
 async function uploadMediaDataUrl(dataUrl, filename, token, mediaLabel) {
-  if (!token) throw new Error('Please sign in again before uploading media.');
+  if (!token) throw new Error('Please sign in again before uploading photos.');
   const response = await fetch(apiUrl('/api/upload'), {
     method: 'POST',
     headers: {

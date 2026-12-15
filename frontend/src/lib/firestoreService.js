@@ -477,12 +477,12 @@ export async function createNotification(input) {
   }
 }
 
-export async function markNotificationRead(notificationId) {
+export async function deleteNotification(notificationId) {
   const path = `notifications/${notificationId}`;
   try {
-    await updateDoc(doc(db, 'notifications', notificationId), { read: true });
+    await deleteDoc(doc(db, 'notifications', notificationId));
   } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, path);
+    handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
 
@@ -795,44 +795,6 @@ export async function deleteCategoryAdmin(catId, actorId, actorEmail) {
     targetId: catId,
     summary: `Deleted category ${catId}`,
   });
-}
-
-export function exportReportsToCsv(reports, filename = 'haraayo_vetiyo_reports.csv') {
-  const headers = [
-    'Report Code',
-    'Type',
-    'Status',
-    'Moderation',
-    'Title',
-    'Item/Person',
-    'Category',
-    'Province',
-    'District',
-    'Local Level',
-    'Event Date',
-  ];
-  const rows = reports.map((r) => [
-    r.reportCode,
-    r.type,
-    r.status,
-    r.moderationStatus,
-    r.title,
-    r.itemName,
-    r.category,
-    r.province,
-    r.district,
-    r.localLevel || '',
-    r.eventDate,
-  ]);
-  const escape = (v) => `"${String(v || '').replace(/"/g, '""')}"`;
-  const csv = '\uFEFF' + [headers.map(escape).join(','), ...rows.map((row) => row.map(escape).join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 export function getTypeBadgeClasses(type) {
