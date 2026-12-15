@@ -65,12 +65,12 @@ export const HomePage = ({ reports, stories, loading }) => {
       {/* Hero Section */}
       <section className="bg-white border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+          <div className="max-w-5xl">
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25 }}
-              className="lg:col-span-7 flex flex-col justify-center"
+              className="flex flex-col justify-center"
             >
               <p className="text-xs font-semibold tracking-wide text-[#13A89E] mb-3">
                 {i18n.language === 'ne'
@@ -151,17 +151,6 @@ export const HomePage = ({ reports, stories, loading }) => {
               </div>
             </motion.div>
 
-            {/* Right Editorial Hero Illustration */}
-            <div className="lg:col-span-5 flex">
-              <div className="w-full rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-                <img
-                  src="/src/assets/images/hero_reunion_nepal_1797260076138.jpg"
-                  alt="Community members in Nepal reuniting with a lost smartphone and wallet"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full min-h-[260px] object-cover"
-                />
-              </div>
-            </div>
           </div>
 
           {/* Live Platform Statistics Strip */}

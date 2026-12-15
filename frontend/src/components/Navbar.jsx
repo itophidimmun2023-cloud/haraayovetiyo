@@ -55,20 +55,20 @@ export const Navbar = () => {
   return (
     <>
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
           {/* Zone 1: Brand Wordmark */}
           <Link
             to="/"
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2457C5] rounded-lg"
+            className="flex items-center gap-1.5 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2457C5] rounded-lg"
           >
-            <LogoMark className="w-8 h-8 shrink-0" />
-            <span className="text-lg font-bold tracking-tight text-[#17233D]">
+            <LogoMark className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+            <span className="text-sm sm:text-lg font-bold tracking-tight text-[#17233D]">
               {i18n.language === 'ne' ? 'हरायो भेटियो' : 'Haraayo Vetiyo'}
             </span>
           </Link>
 
           {/* Zone 2: Concise Single-Line Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <nav className="hidden xl:flex items-center gap-6 text-sm font-medium text-slate-600">
             {navLinks.map((link) => (
               <NavLink
                 key={link.to}
@@ -86,15 +86,15 @@ export const Navbar = () => {
           </nav>
 
           {/* Zone 3: Actions & Account */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             <button
               type="button"
               onClick={toggleLanguage}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-[#17233D] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-[#17233D] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
               aria-label="Switch Language"
             >
               <Globe className="w-3.5 h-3.5 text-[#2457C5]" />
-              <span>{i18n.language === 'ne' ? 'English' : 'नेपाली'}</span>
+              <span className="hidden sm:inline">{i18n.language === 'ne' ? 'English' : 'नेपाली'}</span>
             </button>
 
             {!isInstalled && (
@@ -206,7 +206,7 @@ export const Navbar = () => {
                 </Link>
                 <Link
                   to="/report/new"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2457C5] text-white text-xs font-semibold hover:bg-[#1e49a8] transition-colors whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2457C5] text-white text-xs font-semibold hover:bg-[#1e49a8] transition-colors whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{t('nav.createReport')}</span>
@@ -217,7 +217,7 @@ export const Navbar = () => {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
+              className="xl:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
               aria-label="Toggle Menu"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -227,7 +227,7 @@ export const Navbar = () => {
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2">
+          <div className="xl:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-2">
             {navLinks.map((link) => (
               <Link
                 key={link.to}
@@ -238,6 +238,13 @@ export const Navbar = () => {
                 {link.label}
               </Link>
             ))}
+            <Link
+              to="/report/new"
+              onClick={() => setMobileOpen(false)}
+              className="block px-3 py-2.5 rounded-lg bg-[#2457C5] text-sm font-semibold text-white hover:bg-[#1e49a8]"
+            >
+              {t('nav.createReport')}
+            </Link>
             <div className="border-t border-slate-100 pt-2 flex flex-col gap-2">
               <Link
                 to="/how-it-works"

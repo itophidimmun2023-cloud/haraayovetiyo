@@ -17,6 +17,7 @@ import { DEFAULT_CATEGORIES } from '../data/categoriesAndContent.js';
 import { NEPAL_PROVINCES, getDistrictCoordinates, getDistrictsByProvince } from '../data/nepalLocations.js';
 import { NepalLocationSelector } from '../components/NepalLocationSelector.jsx';
 import { apiUrl } from '../lib/api.js';
+import { uploadImageDataUrl, uploadImageFile } from '../lib/uploadImage.js';
 import {
   createFoundReportAndResolveLost,
   createNotification,
@@ -29,42 +30,6 @@ import {
   saveAIMatchResult,
   updateReportWithSecret,
 } from '../lib/firestoreService.js';
-
-async function compressImageToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 1280;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Unable to process image in this browser.'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
-      };
-      img.onerror = () => reject(new Error(`Unsupported or unreadable image format (${file.name}). Please use JPEG, PNG, or WebP.`));
-      img.src = reader.result;
-    };
-    reader.onerror = () => reject(new Error(`Failed to read image file (${file.name}).`));
-    reader.readAsDataURL(file);
-  });
-}
 
 export const ReportWizardPage = ({
   categories,
@@ -430,20 +395,19 @@ export const ReportWizardPage = ({
     canvas.height = video.videoHeight || 720;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    const scale = Math.min(1, 1280 / Math.max(canvas.width, canvas.height));
+    const scaledWidth = Math.max(1, Math.round(canvas.width * scale));
+    const scaledHeight = Math.max(1, Math.round(canvas.height * scale));
+    canvas.width = scaledWidth;
+    canvas.height = scaledHeight;
+    ctx.drawImage(video, 0, 0, scaledWidth, scaledHeight);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
     stopCamera();
     setUploadingImg(true);
     try {
       const token = await getIdToken();
-      const resp = await fetch(apiUrl('/api/upload'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ dataUrl, filename: `camera_capture_${Date.now()}.jpg` }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data.url) throw new Error(data.error || 'Failed to upload captured photo');
-      setImages((prev) => [...prev, data.url].slice(0, 6));
+      const url = await uploadImageDataUrl(dataUrl, `camera_capture_${Date.now()}.jpg`, token);
+      setImages((prev) => [...prev, url].slice(0, 6));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save camera photo');
     } finally {
@@ -1025,8 +989,7 @@ export const ReportWizardPage = ({
                     onChange={(e) => {
                       const files = e.target.files;
                       if (files && files.length > 0) {
-                        // reuse file handler logic
-                        const fileList = files;
+                        const selectedFiles = Array.from(files);
                         const inputEl = e.target;
                         (async () => {
                           const remainingSlots = 6 - images.length;
@@ -1035,31 +998,24 @@ export const ReportWizardPage = ({
                             if (inputEl) inputEl.value = '';
                             return;
                           }
+                          if (selectedFiles.length > remainingSlots) {
+                            setError(`You can upload ${remainingSlots} more photo${remainingSlots === 1 ? '' : 's'} (up to 6 per report).`);
+                            if (inputEl) inputEl.value = '';
+                            return;
+                          }
                           setUploadingImg(true);
                           setError('');
                           try {
                             const token = await getIdToken();
                             if (!token) throw new Error('Please sign in again before uploading photos.');
-                            const uploaded = [];
-                            for (const file of Array.from(fileList).slice(0, remainingSlots)) {
-                              if (!file.type.startsWith('image/')) continue;
-                              const compressed = await compressImageToDataUrl(file);
-                              const resp = await fetch(apiUrl('/api/upload'), {
-                                method: 'POST',
-                                headers: {
-                                  'Content-Type': 'application/json',
-                                  Authorization: `Bearer ${token}`,
-                                },
-                                body: JSON.stringify({ dataUrl: compressed, filename: file.name }),
-                              });
-                              const data = await resp.json().catch(() => ({}));
-                              if (!resp.ok || !data.url) throw new Error(data.error || 'Image upload failed');
-                              uploaded.push(data.url);
+                            let uploadedCount = 0;
+                            for (const file of selectedFiles) {
+                              const url = await uploadImageFile(file, token);
+                              setImages((prev) => [...prev, url].slice(0, 6));
+                              uploadedCount += 1;
                             }
-                            if (uploaded.length === 0) {
+                            if (uploadedCount === 0) {
                               setError('Please select valid JPEG, PNG, or WebP image files.');
-                            } else {
-                              setImages((prev) => [...prev, ...uploaded].slice(0, 6));
                             }
                           } catch (err) {
                             setError(err instanceof Error ? err.message : 'Image upload failed');

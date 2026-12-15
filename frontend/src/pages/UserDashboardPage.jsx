@@ -36,6 +36,7 @@ import {
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { NEPAL_PROVINCES, getDistrictsByProvince, getLocalLevelsByDistrict } from '../data/nepalLocations.js';
 import { apiUrl, getSocketBaseUrl } from '../lib/api.js';
+import { uploadImageFile } from '../lib/uploadImage.js';
 import { db } from '../lib/firebase.js';
 import {
   createNotification,
@@ -356,28 +357,19 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
   };
 
   const handleUploadChatImage = async (e) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file || !activeConvId) return;
     setUploadingImage(true);
     try {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
       const token = await getIdToken();
-      const resp = await fetch(apiUrl('/api/upload'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ dataUrl, filename: file.name }),
-      });
-      const data = await resp.json();
-      if (data.url) {
-        await handleSendChat(null, data.url);
-      }
+      const imageUrl = await uploadImageFile(file, token);
+      await handleSendChat(null, imageUrl);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Photo upload failed. Please try again.');
     } finally {
       setUploadingImage(false);
+      input.value = '';
     }
   };
 
