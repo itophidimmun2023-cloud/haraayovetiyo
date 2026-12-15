@@ -11,8 +11,15 @@ export async function requireAuth(req, res, next) {
     const user = await verifyFirebaseIdToken(token);
     req.user = user;
     next();
-  } catch {
-    res.status(401).json({ error: 'Invalid or expired authentication token' });
+  } catch (err) {
+    if (err?.statusCode === 401) {
+      console.warn('Firebase ID token rejected:', err.message);
+      res.status(401).json({ error: 'Invalid or expired authentication token. Please sign in again.' });
+      return;
+    }
+
+    console.error('Firebase ID token verification service failed:', err);
+    res.status(503).json({ error: 'Authentication service is temporarily unavailable. Please try again.' });
   }
 }
 

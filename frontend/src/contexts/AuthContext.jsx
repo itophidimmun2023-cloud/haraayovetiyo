@@ -220,9 +220,9 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const getIdToken = async () => {
+  const getIdToken = async (forceRefresh = false) => {
     if (!auth.currentUser) return null;
-    return auth.currentUser.getIdToken();
+    return auth.currentUser.getIdToken(forceRefresh);
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;

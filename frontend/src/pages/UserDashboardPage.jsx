@@ -362,7 +362,7 @@ export const UserDashboardPage = ({ onReportsChanged }) => {
     if (!file || !activeConvId) return;
     setUploadingImage(true);
     try {
-      const token = await getIdToken();
+      const token = await getIdToken(true);
       const imageUrl = await uploadImageFile(file, token);
       await handleSendChat(null, imageUrl);
     } catch (error) {

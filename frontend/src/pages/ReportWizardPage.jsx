@@ -405,7 +405,7 @@ export const ReportWizardPage = ({
     stopCamera();
     setUploadingImg(true);
     try {
-      const token = await getIdToken();
+      const token = await getIdToken(true);
       const url = await uploadImageDataUrl(dataUrl, `camera_capture_${Date.now()}.jpg`, token);
       setImages((prev) => [...prev, url].slice(0, 6));
     } catch (err) {
@@ -1006,7 +1006,7 @@ export const ReportWizardPage = ({
                           setUploadingImg(true);
                           setError('');
                           try {
-                            const token = await getIdToken();
+                            const token = await getIdToken(true);
                             if (!token) throw new Error('Please sign in again before uploading photos.');
                             let uploadedCount = 0;
                             for (const file of selectedFiles) {
