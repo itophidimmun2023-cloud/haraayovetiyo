@@ -9,13 +9,29 @@ export function getFirebaseConfig() {
   if (cachedConfig) return cachedConfig;
   const configPath = resolveFirebaseConfigPath();
   const raw = fs.readFileSync(configPath, 'utf-8');
-  cachedConfig = JSON.parse(raw);
+  const parsed = JSON.parse(raw);
+  cachedConfig = {
+    ...parsed,
+    projectId:
+      parsed.projectId ||
+      parsed.project_id ||
+      process.env.GOOGLE_CLOUD_PROJECT ||
+      process.env.GCLOUD_PROJECT,
+  };
   return cachedConfig;
+}
+
+export function getFirebaseProjectId() {
+  const projectId = getFirebaseConfig().projectId;
+  if (!projectId) {
+    throw new Error('Firebase project ID is missing from the configured Firebase or service-account JSON.');
+  }
+  return projectId;
 }
 
 function getAdminAuth() {
   if (getApps().length === 0) {
-    initializeApp({ projectId: getFirebaseConfig().projectId });
+    initializeApp({ projectId: getFirebaseProjectId() });
   }
   return getAuth();
 }

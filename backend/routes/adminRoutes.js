@@ -2,14 +2,13 @@ import { Router } from 'express';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
-import { getFirebaseConfig } from '../config/firebase.js';
+import { getFirebaseProjectId } from '../config/firebase.js';
 
 const router = Router();
 
 function getAdminServices() {
   if (getApps().length === 0) {
-    const { projectId } = getFirebaseConfig();
-    initializeApp({ projectId });
+    initializeApp({ projectId: getFirebaseProjectId() });
   }
   return {
     adminAuth: getAuth(),

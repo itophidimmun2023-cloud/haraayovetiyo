@@ -61,7 +61,7 @@ Set these values in the Render service dashboard (do not commit credentials):
 
 - `FRONTEND_URL`: deployed frontend origin, used for CORS and Socket.IO.
 - `GEMINI_API_KEY`: enables Gemini AI features.
-- `FIREBASE_CONFIG_PATH`: path to a Render secret file containing the Firebase app config JSON, for example `/etc/secrets/firebase-applet-config.json`.
+- `FIREBASE_CONFIG_PATH`: path to a Render secret file containing the Firebase app config or service-account JSON (supports `projectId` and `project_id`), for example `/etc/secrets/firebase-applet-config.json`.
 - `GOOGLE_APPLICATION_CREDENTIALS`: path to a Render secret file containing the Firebase service-account JSON, for example `/etc/secrets/firebase-admin.json`.
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`: recommended for durable image uploads; Render's local filesystem is not persistent.
 
