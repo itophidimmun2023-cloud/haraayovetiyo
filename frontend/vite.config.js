@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => {
           name: 'Haraayo Vetiyo — Lost & Found Nepal',
           short_name: 'Haraayo Vetiyo',
           description: 'Find What Is Lost. Return What Is Found across all 77 districts of Nepal.',
-          theme_color: '#2457C5',
+          theme_color: '#DC143C',
           background_color: '#F7F9FC',
           display: 'standalone',
           start_url: '/',

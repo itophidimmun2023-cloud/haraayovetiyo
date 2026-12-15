@@ -218,12 +218,15 @@ service cloud.firestore {
 
     function isValidChatMessage(data) {
       return data.keys().hasAll(['senderId', 'senderName', 'text', 'createdAt'])
-        && data.keys().hasOnly(['senderId', 'senderName', 'text', 'imageUrl', 'readBy', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'text', 'imageUrl', 'audioUrl', 'readBy', 'createdAt', 'editedAt', 'isDeleted'])
         && data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128
         && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
         && data.text is string && data.text.size() <= 2000
         && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500))
+        && (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 500))
         && (!('readBy' in data) || (data.readBy is list && data.readBy.size() <= 5 && (data.readBy.size() == 0 || data.readBy[0] is string)))
+        && (!('editedAt' in data) || data.editedAt is timestamp)
+        && (!('isDeleted' in data) || data.isDeleted is bool)
         && data.createdAt is timestamp;
     }
 
@@ -495,7 +498,40 @@ service cloud.firestore {
           && incoming().senderId == existing().senderId
           && incoming().createdAt == existing().createdAt
           && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantIds
-          && incoming().diff(existing()).affectedKeys().hasOnly(['readBy']);
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['readBy'])
+            || (
+              request.auth.uid == existing().senderId
+              && (!('isDeleted' in existing()) || existing().isDeleted != true)
+              && incoming().editedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'editedAt'])
+            )
+            || (
+              request.auth.uid == existing().senderId
+              && (!('isDeleted' in existing()) || existing().isDeleted != true)
+              && (
+                incoming().diff(existing()).affectedKeys().hasOnly(['imageUrl', 'audioUrl'])
+                || (
+                  incoming().diff(existing()).affectedKeys().hasOnly(['imageUrl', 'audioUrl', 'text', 'editedAt'])
+                  && incoming().editedAt == request.time
+                  && existing().text in ['[Shared verification photo]', '[Voice message]']
+                  && incoming().text in ['Photo removed', 'Voice message removed']
+                )
+              )
+              && (!('imageUrl' in incoming()) || incoming().imageUrl == existing().imageUrl)
+              && (!('audioUrl' in incoming()) || incoming().audioUrl == existing().audioUrl)
+            )
+            || (
+              request.auth.uid == existing().senderId
+              && (!('isDeleted' in existing()) || existing().isDeleted != true)
+              && incoming().isDeleted == true
+              && incoming().text == 'Message deleted'
+              && incoming().editedAt == request.time
+              && !('imageUrl' in incoming())
+              && !('audioUrl' in incoming())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['text', 'imageUrl', 'audioUrl', 'isDeleted', 'editedAt'])
+            )
+          );
         allow delete: if isValidId(messageId) && isAdmin();
       }
     }
