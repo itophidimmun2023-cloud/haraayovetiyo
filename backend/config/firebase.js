@@ -7,9 +7,14 @@ let cachedConfig = null;
 
 export function getFirebaseConfig() {
   if (cachedConfig) return cachedConfig;
-  const configPath = resolveFirebaseConfigPath();
-  const raw = fs.readFileSync(configPath, 'utf-8');
-  const parsed = JSON.parse(raw);
+  const configuredValue = process.env.FIREBASE_CONFIG_PATH?.trim();
+  const parsed =
+    configuredValue?.startsWith('{')
+      ? JSON.parse(configuredValue)
+      : JSON.parse(fs.readFileSync(resolveFirebaseConfigPath(), 'utf-8'));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Firebase configuration must be a JSON object.');
+  }
   cachedConfig = {
     ...parsed,
     projectId:
